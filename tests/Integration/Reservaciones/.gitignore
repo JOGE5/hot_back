@@ -1,0 +1,8 @@
+/results.json
+/results-extra.json
+/verification.json
+/setup.log
+/run.log
+/run-extra.log
+/__pycache__/
+*.pyc

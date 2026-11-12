@@ -9,7 +9,8 @@ use App\Models\Paquete;
 use App\Models\Reservacion;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Services\ReservacionService;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
@@ -186,56 +187,41 @@ class HuespedController extends Controller
             ], 422);
         }
 
-        $reservacion = DB::transaction(function () use ($data, $user, $fechaEntrada, $fechaSalida, $noches) {
-            $habitacion = Habitacion::query()
-                ->whereKey($data['habitacion_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($habitacion->estado !== 'Disponible') {
-                return response()->json([
-                    'message' => 'La habitación no está disponible.',
-                ], 422);
-            }
-
-            if ((int) $data['cantidad_personas'] > (int) $habitacion->capacidad) {
-                return response()->json([
-                    'message' => 'La cantidad de personas supera la capacidad de la habitación.',
-                ], 422);
-            }
-
-            $existeSolapamiento = Reservacion::query()
-                ->where('habitacion_id', $habitacion->id)
-                ->conConflictoDisponibilidad($fechaEntrada->toDateString(), $fechaSalida->toDateString())
-                ->lockForUpdate()
-                ->exists();
-
-            if ($existeSolapamiento) {
-                return response()->json([
-                    'message' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE,
-                ], 422);
-            }
-
-            $total = $noches * (float) $habitacion->precio_noche;
-
-            return Reservacion::create([
-                'huesped_id' => $user->huesped->id,
-                'habitacion_id' => $habitacion->id,
-                'origen_reservacion' => 'Web huésped',
-                'fecha_entrada' => $fechaEntrada->toDateString(),
-                'fecha_salida' => $fechaSalida->toDateString(),
-                'cantidad_personas' => $data['cantidad_personas'],
-                'total' => $total,
-                'estado_reservacion' => 'Pendiente de pago',
-                'estado_pago' => 'Pendiente',
-                'metodo_pago' => null,
-                'codigo_checkin' => null,
-                'observacion' => 'Reservación creada desde panel huésped',
-            ])->load('habitacion');
-        });
-
-        if ($reservacion instanceof \Illuminate\Http\JsonResponse) {
-            return $reservacion;
+        $servicio = app(ReservacionService::class);
+        $clave = $request->header('Idempotency-Key', $request->input('idempotency_key'));
+        $datosSolicitud = [
+            'habitacion_id' => (int) $data['habitacion_id'],
+            'fecha_entrada' => $fechaEntrada->toDateString(),
+            'fecha_salida' => $fechaSalida->toDateString(),
+            'cantidad_personas' => (int) $data['cantidad_personas'],
+        ];
+        // Older clients without a key deduplicate an identical active booking. Explicit
+        // keys identify an operation permanently, even after cancellation or checkout.
+        $implicita = $clave === null;
+        $clave ??= hash('sha256', json_encode($datosSolicitud));
+        try {
+            validator(['idempotency_key' => $clave], ['idempotency_key' => ['required', 'string', 'max:128', 'regex:/^[A-Za-z0-9_-]{8,128}$/']])->validate();
+            $reservacion = $servicio->solicitud('api:'.$user->id, $clave, $datosSolicitud, function () use ($servicio, $datosSolicitud, $user): Reservacion {
+                return $servicio->crear([
+                    ...$datosSolicitud,
+                    'huesped_id' => $user->huesped->id,
+                    'origen_reservacion' => 'Web huésped',
+                    'estado_reservacion' => 'Pendiente de pago',
+                    'estado_pago' => 'Pendiente',
+                    'metodo_pago' => null,
+                    'codigo_checkin' => null,
+                    'observacion' => 'Reservación creada desde panel huésped',
+                ], function (Habitacion $habitacion) use ($datosSolicitud): void {
+                    if ($habitacion->estado !== 'Disponible') {
+                        throw ValidationException::withMessages(['habitacion_id' => 'La habitación no está disponible.']);
+                    }
+                    if ($datosSolicitud['cantidad_personas'] > $habitacion->capacidad) {
+                        throw ValidationException::withMessages(['cantidad_personas' => 'La cantidad de personas supera la capacidad de la habitación.']);
+                    }
+                });
+            }, $implicita)->load('habitacion');
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
         }
 
         return response()->json([
@@ -268,13 +254,18 @@ class HuespedController extends Controller
             ], 422);
         }
 
-        $reservacion->estado_reservacion = 'Cancelada';
+        try {
+            app(ReservacionService::class)->actualizar($reservacion, function (Reservacion $actual) use ($data, $huesped): array {
+                $this->validarCambioHuesped($actual, $huesped->id);
 
-        if (! empty($data['motivo'])) {
-            $reservacion->observacion = $data['motivo'];
+                return [
+                    'estado_reservacion' => 'Cancelada',
+                    'observacion' => ! empty($data['motivo']) ? $data['motivo'] : $actual->observacion,
+                ];
+            });
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
         }
-
-        $reservacion->save();
 
         return response()->json([
             'message' => 'ReservaciÃ³n cancelada correctamente.',
@@ -309,52 +300,25 @@ class HuespedController extends Controller
         $fechaEntrada = Carbon::parse($data['fecha_entrada'])->startOfDay();
         $fechaSalida = Carbon::parse($data['fecha_salida'])->startOfDay();
 
-        $resultado = DB::transaction(function () use ($reservacion, $fechaEntrada, $fechaSalida) {
-            $reservacion = Reservacion::query()
-                ->with('habitacion')
-                ->whereKey($reservacion->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if (! $this->reservacionPuedeSerModificadaPorHuesped($reservacion)) {
-                return response()->json([
-                    'message' => 'Esta reservaciÃ³n no puede ser pospuesta en su estado actual.',
-                ], 422);
-            }
-
-            $existeSolapamiento = Reservacion::habitacionTieneConflictoDisponibilidad(
-                $reservacion->habitacion_id,
-                $fechaEntrada->toDateString(),
-                $fechaSalida->toDateString(),
-                $reservacion->id,
-            );
-
-            if ($existeSolapamiento) {
-                return response()->json([
-                    'message' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE,
-                ], 422);
-            }
-
-            $reservacion->fecha_entrada = $fechaEntrada->toDateString();
-            $reservacion->fecha_salida = $fechaSalida->toDateString();
-
-            if ($reservacion->habitacion) {
-                $noches = $fechaEntrada->diffInDays($fechaSalida);
-                $reservacion->total = $noches * (float) $reservacion->habitacion->precio_noche;
-            }
-
-            $reservacion->save();
-
-            return $reservacion;
-        });
-
-        if ($resultado instanceof \Illuminate\Http\JsonResponse) {
-            return $resultado;
+        try {
+            app(ReservacionService::class)->actualizar($reservacion, [
+                'fecha_entrada' => $fechaEntrada->toDateString(),
+                'fecha_salida' => $fechaSalida->toDateString(),
+            ], fn (Reservacion $actual) => $this->validarCambioHuesped($actual, $huesped->id));
+        } catch (ValidationException $e) {
+            return response()->json(['message' => collect($e->errors())->flatten()->first(), 'errors' => $e->errors()], 422);
         }
 
         return response()->json([
-            'message' => 'ReservaciÃ³n pospuesta correctamente.',
+            'message' => 'Reservación pospuesta correctamente.',
         ]);
+    }
+
+    private function validarCambioHuesped(Reservacion $actual, int $huespedId): void
+    {
+        if (! $this->reservacionPerteneceAlHuesped($actual, $huespedId) || ! $this->reservacionPuedeSerModificadaPorHuesped($actual)) {
+            throw ValidationException::withMessages(['estado_reservacion' => 'Esta reservación ya no puede ser modificada por el huésped en su estado actual.']);
+        }
     }
 
     private function huespedAutenticado(Request $request)

@@ -21,6 +21,7 @@ class ResetTestData extends Command
     private array $tablesToClean = [
         'logs_user',
         'personal_access_tokens',
+        'reservacion_solicitudes',
         'pagos',
         'reservaciones',
         'huespedes',

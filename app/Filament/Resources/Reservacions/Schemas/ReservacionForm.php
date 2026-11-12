@@ -433,6 +433,7 @@ class ReservacionForm
                             ->required()
                             ->validationMessages([
                                 'required' => 'Seleccione una habitación disponible.',
+                                'in' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE,
                             ])
                             ->live()
                             ->columnSpanFull()

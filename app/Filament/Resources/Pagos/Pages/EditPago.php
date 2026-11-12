@@ -10,13 +10,27 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class EditPago extends EditRecord
 {
     protected static string $resource = PagoResource::class;
 
     protected ?string $estadoPagoAnterior = null;
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        try {
+            return parent::handleRecordUpdate($record, $data);
+        } catch (ValidationException $e) {
+            $mensaje = collect($e->errors())->flatten()->first();
+            Notification::make()->title('No se pudo guardar el pago')->body($mensaje)->danger()->send();
+            throw ValidationException::withMessages(['data.estado_pago' => $mensaje]);
+        }
+    }
 
     protected function getHeaderActions(): array
     {

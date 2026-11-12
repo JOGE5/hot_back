@@ -6,15 +6,71 @@ use App\Filament\Resources\Reservacions\ReservacionResource;
 use App\Models\Habitacion;
 use App\Models\Reservacion;
 use App\Models\ReservacionAcompanante;
+use App\Services\ReservacionService;
 use App\Support\LogSistema;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CreateReservacion extends CreateRecord
 {
     protected static string $resource = ReservacionResource::class;
+
+    protected ?bool $hasDatabaseTransactions = true;
+
+    // This is a request identity, not an authorization credential. It is scoped to
+    // the authenticated administrator and checked against the server-side payload.
+    public string $claveSolicitud;
+
+    protected ?Model $resultadoCreacion = null;
+
+    public function mount(): void
+    {
+        parent::mount();
+        $this->claveSolicitud = (string) Str::uuid();
+    }
+
+    public function create(bool $another = false): void
+    {
+        $this->authorizeAccess();
+        $datos = $this->form->getRawState();
+        unset($datos['filtro_tipo_habitacion'], $datos['filtro_capacidad_minima']);
+        try {
+            $resultado = app(ReservacionService::class)->solicitud(
+                'panel:'.Filament::auth()->id(),
+                $this->claveSolicitud,
+                $datos,
+                function () use ($another): Reservacion {
+                    $this->resultadoCreacion = null;
+                    parent::create($another);
+
+                    if (! $this->resultadoCreacion) {
+                        throw ValidationException::withMessages(['fecha_salida' => 'La solicitud ya está siendo procesada. Actualice la página.']);
+                    }
+
+                    return $this->resultadoCreacion;
+                },
+            );
+            if (! $this->resultadoCreacion) {
+                // A replay must not re-run relationship writes or payment events.
+                $this->record = $resultado;
+                $this->redirect(static::getResource()::getUrl('view', ['record' => $resultado]));
+            } elseif ($another) {
+                $this->claveSolicitud = (string) Str::uuid();
+            }
+        } catch (ValidationException $e) {
+            Notification::make()->title('No se pudo crear la reservación')
+                ->body(collect($e->errors())->flatten()->first())->danger()->send();
+            $errores = [];
+            foreach ($e->errors() as $campo => $mensajes) {
+                $errores[str_starts_with($campo, 'data.') ? $campo : 'data.'.$campo] = $mensajes;
+            }
+            throw ValidationException::withMessages($errores);
+        }
+    }
 
     protected array $acompanantesData = [];
 
@@ -103,16 +159,6 @@ class CreateReservacion extends CreateRecord
                 );
             }
 
-            $cruce = Reservacion::habitacionTieneConflictoDisponibilidad($habitacionId, $fechaEntrada, $fechaSalida);
-
-            if ($cruce) {
-                $this->bloquearCreacion(
-                    'cruce_disponibilidad',
-                    ['fecha_salida' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE],
-                    $data
-                );
-            }
-
             $noches = $inicio->diffInDays($fin);
             if ($noches <= 0) {
                 $this->bloquearCreacion(
@@ -156,7 +202,8 @@ class CreateReservacion extends CreateRecord
         $data['cantidad_personas'] = max((int) $this->cantidadPersonasFinal, 1);
 
         // Crear la reservación explícitamente para garantizar que se use $data corregido
-        $reservacion = Reservacion::create($data);
+        $reservacion = app(ReservacionService::class)->crear($data);
+        $this->resultadoCreacion = $reservacion;
 
         foreach ($this->acompanantesData as $acompanante) {
             ReservacionAcompanante::create([

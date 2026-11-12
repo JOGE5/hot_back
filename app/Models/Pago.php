@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
+use App\Services\ReservacionService;
 
 class Pago extends Model
 {
@@ -34,6 +35,19 @@ class Pago extends Model
     public function registradoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'registrado_por');
+    }
+
+    public function save(array $options = [])
+    {
+        $referencia = Reservacion::findOrFail($this->reservacion_id);
+
+        // Acquire the same room -> reservation locks before writing a payment.
+        // A failing saved event rolls back both the payment and its reservation update.
+        return app(ReservacionService::class)->conReservaBloqueada($referencia, null, function (Reservacion $actual) use ($options) {
+            $this->setRelation('reservacion', $actual);
+
+            return parent::save($options);
+        });
     }
 
     protected static function booted()
@@ -67,17 +81,17 @@ class Pago extends Model
                     $reservacion->estado_reservacion = 'Confirmada';
                 }
                 
-                $reservacion->save();
+                app(ReservacionService::class)->actualizar($reservacion, $reservacion->getDirty(), permitirCerrada: true);
             } elseif ($pago->estado_pago === 'Pendiente') {
                 $reservacion->estado_pago = 'Pendiente';
                 if ($reservacion->estado_reservacion === 'Confirmada') {
                     $reservacion->estado_reservacion = 'Pendiente de pago';
                 }
-                $reservacion->save();
+                app(ReservacionService::class)->actualizar($reservacion, $reservacion->getDirty(), permitirCerrada: true);
             } elseif ($pago->estado_pago === 'Rechazado') {
                 $reservacion->estado_pago = 'Pendiente'; // O rechazado en la reserva, pero Pendiente permite reintentar
                 $reservacion->estado_reservacion = 'Cancelada';
-                $reservacion->save();
+                app(ReservacionService::class)->actualizar($reservacion, $reservacion->getDirty(), permitirCerrada: true);
             }
         });
     }

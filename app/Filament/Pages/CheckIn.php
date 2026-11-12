@@ -113,7 +113,7 @@ class CheckIn extends Page
                 $this->reservacion->codigo_checkout = 'OUT-' . strtoupper(Str::random(6));
             }
             
-            $this->reservacion->save();
+            $this->reservacion = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion, $this->reservacion->getDirty());
 
             LogSistema::registrar(
                 'CHECK_IN',
@@ -213,7 +213,7 @@ class CheckIn extends Page
         $this->reservacion_checkout->estado_reservacion = 'Finalizada';
         $this->reservacion_checkout->checkout_at = now();
         $this->reservacion_checkout->checkout_user_id = Filament::auth()->id();
-        $this->reservacion_checkout->save();
+        $this->reservacion_checkout = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion_checkout, $this->reservacion_checkout->getDirty());
 
         LogSistema::registrar(
             'CHECK_OUT',

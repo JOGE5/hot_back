@@ -69,7 +69,7 @@ class Reservacion extends Model
 
             $existePagoConfirmado = Pago::where('reservacion_id', $reservacion->id)
                 ->where('estado_pago', 'Confirmado')
-                ->exists();
+                ->lockForUpdate()->first(['id']);
 
             if ($existePagoConfirmado) {
                 return;

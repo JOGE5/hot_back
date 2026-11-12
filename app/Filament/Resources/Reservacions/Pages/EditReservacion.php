@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\ReciboReservacionController;
 use App\Models\Habitacion;
 use App\Models\Reservacion;
 use App\Support\LogSistema;
+use App\Services\ReservacionService;
+use Illuminate\Database\Eloquent\Model;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -18,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 class EditReservacion extends EditRecord
 {
     protected static string $resource = ReservacionResource::class;
+
+    protected ?bool $hasDatabaseTransactions = true;
 
     protected ?string $estadoPagoAnterior = null;
 
@@ -132,19 +136,6 @@ class EditReservacion extends EditRecord
                 ]);
             }
 
-            $cruce = Reservacion::habitacionTieneConflictoDisponibilidad(
-                $habitacionId,
-                $fechaEntrada,
-                $fechaSalida,
-                $this->record->id,
-            );
-
-            if ($cruce) {
-                throw ValidationException::withMessages([
-                    'fecha_salida' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE,
-                ]);
-            }
-
             $noches = $inicio->diffInDays($fin);
             if ($noches <= 0) {
                 throw ValidationException::withMessages([
@@ -181,6 +172,30 @@ class EditReservacion extends EditRecord
         }
 
         return $data;
+    }
+
+    public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
+    {
+        $destino = (int) ($this->form->getRawState()['habitacion_id'] ?? $this->record->habitacion_id);
+        try {
+            // Lock before Filament saves relationships during form dehydration.
+            app(ReservacionService::class)->conReservaBloqueada($this->record, $destino,
+                fn () => parent::save($shouldRedirect, $shouldSendSavedNotification));
+        } catch (ValidationException $e) {
+            Notification::make()->title('No se pudo guardar la reservación')
+                ->body(collect($e->errors())->flatten()->first())->danger()->send();
+            throw ValidationException::withMessages(collect($e->errors())
+                ->mapWithKeys(fn ($messages, $field) => [str_starts_with($field, 'data.') ? $field : 'data.'.$field => $messages])->all());
+        }
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $actual = app(ReservacionService::class)->actualizar($record, $data);
+        $record->setRawAttributes($actual->getAttributes(), true);
+        $record->unsetRelations();
+
+        return $record;
     }
 
     private function validarAcompanantes(array &$data, ?int $huespedId, ?Habitacion $habitacion): void
