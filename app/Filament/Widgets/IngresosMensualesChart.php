@@ -46,6 +46,7 @@ class IngresosMensualesChart extends ChartWidget
                     'label' => 'Ingresos confirmados',
                     'data' => $meses->map(fn (Carbon $mes): float => (float) Pago::query()
                         ->where('estado_pago', 'Confirmado')
+                        ->whereHas('reservacion')
                         ->whereBetween('fecha_pago', [$mes->copy()->startOfMonth(), $mes->copy()->endOfMonth()])
                         ->sum('monto'))->all(),
                     'borderColor' => '#f59e0b',
