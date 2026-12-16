@@ -83,7 +83,7 @@ class PagosTable
 
                 TextColumn::make('fecha_pago')
                     ->label('Fecha de pago')
-                    ->dateTime('d/m/Y H:i')
+                    ->dateTime('d/m/Y H:i')->timezone('America/La_Paz')
                     ->sortable(),
 
                 TextColumn::make('registradoPor.nombres')
