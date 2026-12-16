@@ -179,6 +179,8 @@ class CreateReservacion extends CreateRecord
 
         // validar acompañantes y calcular cantidad_personas
         $this->validarAcompanantes($data, $huespedId, $habitacion);
+        $this->cantidadPersonasFinal = (int) $data['cantidad_personas'];
+        $this->acompanantesData = $data['acompanantes'] ?? [];
 
         $data['origen_reservacion'] = $data['origen_reservacion'] ?? 'Recepción presencial';
 
@@ -404,7 +406,8 @@ class CreateReservacion extends CreateRecord
     {
         logger()->warning('Bloqueo al crear reservacion', [
             'motivo' => $motivo,
-            'data' => $data,
+            'huesped_id' => $data['huesped_id'] ?? null,
+            'habitacion_id' => $data['habitacion_id'] ?? null,
             'mensajes' => $messages,
         ]);
 
