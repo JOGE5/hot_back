@@ -149,7 +149,8 @@ class MenuForm
                                     })
                                     ->searchable()
                                     ->preload()
-                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                    ->distinct(),
 
                                 TextInput::make('orden')
                                     ->label('Orden')
