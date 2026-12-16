@@ -13,7 +13,7 @@ class ResetTestData extends Command
 
     private const SUPER_ADMIN_EMAIL = 'superadmin@lamansion.test';
 
-    private const SUPER_ADMIN_PASSWORD = '12345678';
+    private string $passwordTemporal;
 
     /**
      * @var array<int, string>
@@ -38,6 +38,12 @@ class ResetTestData extends Command
 
     public function handle(): int
     {
+        if (! app()->environment('testing')) {
+            $this->error('Este comando solo se permite en el entorno testing.');
+            return self::FAILURE;
+        }
+
+        $this->passwordTemporal = \Illuminate\Support\Str::password(24);
         $connection = DB::connection();
         $connectionName = $connection->getName();
         $databaseName = $connection->getDatabaseName();
@@ -94,7 +100,7 @@ class ResetTestData extends Command
 
         $this->info('SUPER ADMIN base disponible:');
         $this->line('Email: '.self::SUPER_ADMIN_EMAIL);
-        $this->line('Password: '.self::SUPER_ADMIN_PASSWORD);
+        $this->line('Password: '.$this->passwordTemporal);
         $this->line('Rol: SUPER ADMIN');
         $this->line('Estado: activo');
 
@@ -166,7 +172,7 @@ class ResetTestData extends Command
             'apellido_paterno' => 'Admin',
             'apellido_materno' => null,
             'name' => 'Super Admin',
-            'password' => bcrypt(self::SUPER_ADMIN_PASSWORD),
+            'password' => bcrypt($this->passwordTemporal),
             'estado' => true,
             'email_verified_at' => $now,
             'deleted_at' => null,
