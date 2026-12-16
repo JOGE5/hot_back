@@ -37,7 +37,7 @@ class CheckIn extends Page
     public static function canAccess(): bool
     {
         $user = Filament::auth()->user();
-        return $user?->role && in_array($user->role->nombre, [
+        return $user?->estado && $user->role?->estado && in_array($user->role->nombre, [
             'SUPER ADMIN',
             'ADMIN',
             'RECEPCIONISTA',
@@ -46,6 +46,7 @@ class CheckIn extends Page
 
     public function validarCodigo()
     {
+        abort_unless(static::canAccess(), 403);
         $this->error_message = null;
         $this->reservacion = null;
 
@@ -81,7 +82,7 @@ class CheckIn extends Page
             return;
         }
 
-        $today = today()->toDateString();
+        $today = today('America/La_Paz')->toDateString();
         $fechaEntrada = \Carbon\Carbon::parse($reserva->fecha_entrada)->toDateString();
         $fechaSalida = \Carbon\Carbon::parse($reserva->fecha_salida)->toDateString();
 
@@ -90,7 +91,7 @@ class CheckIn extends Page
             return;
         }
 
-        if ($today > $fechaSalida) {
+        if ($today >= $fechaSalida) {
             $this->error_message = 'No se puede realizar check-in porque la fecha de salida ya pasó.';
             return;
         }
@@ -104,6 +105,7 @@ class CheckIn extends Page
 
     public function confirmarCheckIn()
     {
+        abort_unless(static::canAccess(), 403);
         if ($this->reservacion && $this->reservacion->estado_reservacion === 'Confirmada') {
             $this->reservacion->estado_reservacion = 'En estadía';
             $this->reservacion->checkin_at = now();
@@ -113,7 +115,15 @@ class CheckIn extends Page
                 $this->reservacion->codigo_checkout = 'OUT-' . strtoupper(Str::random(6));
             }
             
-            $this->reservacion = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion, $this->reservacion->getDirty());
+            $this->reservacion = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion, $this->reservacion->getDirty(), function (Reservacion $actual): void {
+                $hoy = today('America/La_Paz')->toDateString();
+                if ($actual->estado_reservacion !== 'Confirmada' || $actual->estado_pago !== 'Confirmado'
+                    || $actual->checkin_at || ! $actual->huesped?->estado || ! $actual->habitacion?->activo
+                    || in_array($actual->habitacion->estado, ['Mantenimiento', 'Inactiva'], true)
+                    || $hoy < $actual->fecha_entrada->toDateString() || $hoy >= $actual->fecha_salida->toDateString()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['codigo_checkin' => 'La reservación ya no cumple las condiciones de ingreso.']);
+                }
+            });
 
             LogSistema::registrar(
                 'CHECK_IN',
@@ -134,6 +144,7 @@ class CheckIn extends Page
 
     public function buscarCheckOut()
     {
+        abort_unless(static::canAccess(), 403);
         $this->error_checkout = null;
         $this->reservacion_checkout = null;
 
@@ -172,7 +183,7 @@ class CheckIn extends Page
             return;
         }
 
-        $today = today()->toDateString();
+        $today = today('America/La_Paz')->toDateString();
         $fechaSalida = \Carbon\Carbon::parse($reserva->fecha_salida)->toDateString();
 
         if ($today < $fechaSalida) {
@@ -185,6 +196,7 @@ class CheckIn extends Page
 
     public function confirmarCheckOut()
     {
+        abort_unless(static::canAccess(), 403);
         if (!$this->reservacion_checkout) {
             $this->error_checkout = 'No hay reservación seleccionada.';
             return;
@@ -202,7 +214,7 @@ class CheckIn extends Page
             return;
         }
 
-        $today = today()->toDateString();
+        $today = today('America/La_Paz')->toDateString();
         $fechaSalida = \Carbon\Carbon::parse($this->reservacion_checkout->fecha_salida)->toDateString();
 
         if ($today < $fechaSalida) {
@@ -213,7 +225,12 @@ class CheckIn extends Page
         $this->reservacion_checkout->estado_reservacion = 'Finalizada';
         $this->reservacion_checkout->checkout_at = now();
         $this->reservacion_checkout->checkout_user_id = Filament::auth()->id();
-        $this->reservacion_checkout = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion_checkout, $this->reservacion_checkout->getDirty());
+        $this->reservacion_checkout = app(\App\Services\ReservacionService::class)->actualizar($this->reservacion_checkout, $this->reservacion_checkout->getDirty(), function (Reservacion $actual): void {
+            if ($actual->estado_reservacion !== 'En estadía' || ! $actual->checkin_at || ! $actual->codigo_checkout
+                || $actual->checkout_at || today('America/La_Paz')->toDateString() < $actual->fecha_salida->toDateString()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['busqueda_checkout' => 'La reservación ya no cumple las condiciones de salida.']);
+            }
+        });
 
         LogSistema::registrar(
             'CHECK_OUT',
