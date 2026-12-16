@@ -61,7 +61,7 @@ class AuthController extends Controller
 
         $user = DB::transaction(function () use ($data): User {
             $rolHuesped = Role::query()
-                ->where('nombre', 'HUESPED')
+                ->where('nombre', 'HUESPED')->where('estado', true)
                 ->first();
 
             if (! $rolHuesped) {
@@ -170,6 +170,18 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Este usuario no tiene un perfil de huésped vinculado.',
             ], 403);
+        }
+
+        if (! $user->email_verified_at) {
+            if (! Cache::has($this->loginCodeCacheKey($user->email))) {
+                $this->sendLoginCode($user);
+            }
+            return response()->json([
+                'success' => true,
+                'requires_verification' => true,
+                'email' => $user->email,
+                'message' => 'Verifica tu correo electrónico antes de ingresar.',
+            ]);
         }
 
         return response()->json([
