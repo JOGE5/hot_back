@@ -48,7 +48,9 @@ class Habitacion extends Model
 
     public function capacidadMaximaReservable(): int
     {
-        return self::capacidadMaximaPorTipo($this->tipo) ?: (int) $this->capacidad;
+        $registrada = max(0, (int) $this->capacidad);
+        $limite = self::capacidadMaximaPorTipo($this->tipo);
+        return $limite > 0 ? min($registrada, $limite) : $registrada;
     }
 
     public function codigoPublico(): string
@@ -62,8 +64,12 @@ class Habitacion extends Model
             return 'Mantenimiento';
         }
 
-        if ($this->estado === 'Inactiva') {
+        if (! $this->activo || $this->estado === 'Inactiva') {
             return 'Inactiva';
+        }
+
+        if ($this->estado === 'Ocupada' || $this->reservaciones()->where('estado_reservacion', 'En estadía')->exists()) {
+            return 'Ocupada';
         }
 
         $tieneReservaActiva = $this->reservaciones()
