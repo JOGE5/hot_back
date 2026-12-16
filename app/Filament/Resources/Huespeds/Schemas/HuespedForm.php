@@ -62,6 +62,7 @@ class HuespedForm
                     ->label('Número de documento')
                     ->required()
                     ->maxLength(50)
+                    ->unique(ignoreRecord: true)
                     ->rules(fn ($get): array => [
                         function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                             $documento = trim((string) $value);
@@ -81,7 +82,7 @@ class HuespedForm
                     ->label('Teléfono')
                     ->tel()
                     ->nullable()
-                    ->maxLength(16)
+                    ->maxLength(15)
                     ->rules(['regex:/^\+?(?=[0-9]*[1-9])[0-9]{7,15}$/D'])
                     ->validationMessages([
                         'regex' => 'Ingrese entre 7 y 15 dígitos, no todos ceros, con + inicial opcional.',
@@ -91,6 +92,7 @@ class HuespedForm
                 TextInput::make('correo_electronico')
                     ->label('Correo electrónico')
                     ->email()
+                    ->required(fn (?Huesped $record): bool => (bool) $record?->user_id)
                     ->nullable()
                     ->dehydrateStateUsing(fn (?string $state): ?string => self::normalizarCorreo($state))
                     ->rules(fn (?Huesped $record): array => [
