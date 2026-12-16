@@ -298,7 +298,8 @@
     </div>
 
     <!-- TIPO DE FACTURA -->
-    <div class="factura-title">FACTURA</div>
+    <div class="factura-title">COMPROBANTE SIMULADO</div>
+    <div style="text-align:center;font-weight:bold;margin:8px 0;">Documento académico — sin validez fiscal</div>
 
     <!-- NÚMERO DE FACTURA -->
     <div class="factura-numero">
@@ -307,7 +308,7 @@
 
     <!-- CUF -->
     <div class="cuf-box">
-        <div class="cuf-label">CUF (Código Único de Factura)</div>
+        <div class="cuf-label">CUF simulado (sin validez fiscal)</div>
         <div class="cuf-value">{{ $cuf ?? 'NO DISPONIBLE' }}</div>
     </div>
 
