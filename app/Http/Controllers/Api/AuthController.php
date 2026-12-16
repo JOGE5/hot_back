@@ -158,7 +158,7 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if (! $user->role || $user->role->nombre !== 'HUESPED') {
+        if (! $user->role || ! $user->role->estado || $user->role->nombre !== 'HUESPED') {
             return response()->json([
                 'message' => 'Este usuario no tiene acceso al panel huésped.',
             ], 403);
@@ -166,7 +166,7 @@ class AuthController extends Controller
 
         $huesped = $user->huesped;
 
-        if (! $huesped) {
+        if (! $huesped || ! $huesped->estado) {
             return response()->json([
                 'message' => 'Este usuario no tiene un perfil de huésped vinculado.',
             ], 403);
@@ -214,6 +214,11 @@ class AuthController extends Controller
 
         $email = $data['email'];
         $code = $data['code'];
+        $intentos = 'verificar-huesped:' . hash('sha256', $email);
+        if (RateLimiter::tooManyAttempts($intentos, 5)) {
+            return response()->json(['message' => 'Demasiados intentos de verificación.'], 429);
+        }
+        RateLimiter::hit($intentos, 900);
         $payload = Cache::get($this->loginCodeCacheKey($email));
 
         if (! is_array($payload)) {
@@ -245,7 +250,7 @@ class AuthController extends Controller
             ], 403);
         }
 
-        if ($user->role?->nombre !== 'HUESPED') {
+        if ($user->role?->nombre !== 'HUESPED' || ! $user->role->estado) {
             return response()->json([
                 'message' => 'Usuario no autorizado.',
             ], 403);
@@ -253,13 +258,15 @@ class AuthController extends Controller
 
         $huesped = $user->huesped;
 
-        if (! $huesped) {
+        if (! $huesped || ! $huesped->estado) {
             return response()->json([
                 'message' => 'Perfil de huésped no encontrado.',
             ], 404);
         }
 
         Cache::forget($this->loginCodeCacheKey($email));
+        RateLimiter::clear($intentos);
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         $token = $user->createToken('panel-huesped')->plainTextToken;
 
