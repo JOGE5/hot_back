@@ -6,12 +6,10 @@ use App\Models\Huesped;
 use App\Models\User;
 use Closure;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
-use Illuminate\Support\HtmlString;
 
 class HuespedForm
 {
@@ -24,7 +22,7 @@ class HuespedForm
                     ->required()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El nombre solo puede contener letras y espacios.',
                     ]),
@@ -34,7 +32,7 @@ class HuespedForm
                     ->required()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El apellido solo puede contener letras y espacios.',
                     ]),
@@ -44,7 +42,7 @@ class HuespedForm
                     ->nullable()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El apellido solo puede contener letras y espacios.',
                     ]),
@@ -63,17 +61,31 @@ class HuespedForm
                 TextInput::make('numero_documento')
                     ->label('Número de documento')
                     ->required()
-                    ->maxLength(50),
+                    ->maxLength(50)
+                    ->rules(fn ($get): array => [
+                        function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                            $documento = trim((string) $value);
+                            if (! preg_match('/^(?=.*[1-9A-Za-z])[A-Za-z0-9]+(?:[- ][A-Za-z0-9]+)*$/D', $documento)) {
+                                $fail('Ingrese un documento válido; no puede contener solo ceros.');
+                                return;
+                            }
+                            if ($get('tipo_documento') === 'CI' && $get('nacionalidad') === 'Bolivia'
+                                && ! preg_match('/^[0-9]{5,12}(?:-[0-9A-Za-z]{1,3})?$/D', $documento)) {
+                                $fail('Ingrese un número de CI boliviano válido (5 a 12 dígitos, con complemento opcional).');
+                            }
+                        },
+                    ])
+                    ->dehydrateStateUsing(fn (?string $state): ?string => $state === null ? null : trim($state)),
 
                 TextInput::make('telefono')
                     ->label('Teléfono')
                     ->tel()
                     ->nullable()
-                    ->maxLength(15)
-                    ->rules(['regex:/^\+?[0-9]+$/'])
+                    ->maxLength(16)
+                    ->rules(['regex:/^\+?(?=[0-9]*[1-9])[0-9]{7,15}$/D'])
                     ->validationMessages([
-                        'regex' => 'El teléfono solo puede contener números y opcionalmente el signo + al inicio.',
-                        'max' => 'El teléfono no debe superar los 15 caracteres.',
+                        'regex' => 'Ingrese entre 7 y 15 dígitos, no todos ceros, con + inicial opcional.',
+                        'max' => 'El teléfono no debe superar los 15 dígitos y el signo + opcional.',
                     ]),
 
                 TextInput::make('correo_electronico')
@@ -90,6 +102,11 @@ class HuespedForm
                                     $fail('El correo electrónico es obligatorio para un huésped con cuenta de acceso.');
                                 }
 
+                                return;
+                            }
+
+                            if (! preg_match('/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/D', $correo)) {
+                                $fail('Ingrese un correo electrónico completo, con dominio válido.');
                                 return;
                             }
 
@@ -144,21 +161,12 @@ class HuespedForm
                     ->visible(fn ($get) => $get('nacionalidad') === 'Otra')
                     ->maxLength(100),
 
-                Placeholder::make('advertencia_edad_minima')
-                    ->hiddenLabel()
-                    ->content(new HtmlString(
-                        '<div style="border: 1px solid #fca5a5; background: #fef2f2; color: #991b1b; border-radius: 8px; padding: 12px 14px; font-size: 14px; font-weight: 700;">' .
-                        '<div style="display: flex; align-items: center; gap: 8px;">' .
-                        '<span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 9999px; background: #dc2626; color: #ffffff; font-size: 12px; font-weight: 800;">!</span>' .
-                        '<span style="color: #991b1b;">Solo se permite registrar huéspedes mayores de 21 años.</span>' .
-                        '</div>' .
-                        '</div>'
-                    )),
-
                 DatePicker::make('fecha_nacimiento')
                     ->label('Fecha de nacimiento')
                     ->required()
-                    ->maxDate(now()->subYears(21)),
+                    ->displayFormat('d/m/Y')
+                    ->helperText('Edad mínima: 21 años cumplidos.')
+                    ->maxDate(now('America/La_Paz')->subYears(21)->toDateString()),
 
                 Toggle::make('estado')
                     ->label('Activo')
