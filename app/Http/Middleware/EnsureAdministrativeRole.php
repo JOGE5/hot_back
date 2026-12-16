@@ -14,7 +14,7 @@ class EnsureAdministrativeRole
         $user = $request->user();
 
         abort_if(! $user?->estado, 403);
-        abort_if(! $user->role, 403);
+        abort_if(! $user->role || ! $user->role->estado, 403);
         abort_if(! in_array($user->role->nombre, $roles, true), 403);
 
         return $next($request);
