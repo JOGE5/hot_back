@@ -37,7 +37,7 @@ class Consumo extends Model
     protected static function booted(): void
     {
         static::creating(function (Consumo $consumo): void {
-            if (empty($consumo->cantidad)) {
+            if ($consumo->cantidad === null) {
                 $consumo->cantidad = 1;
             }
 
@@ -53,10 +53,16 @@ class Consumo extends Model
         });
 
         static::saving(function (Consumo $consumo): void {
-            if (empty($consumo->cantidad)) {
+            if ($consumo->cantidad === null) {
                 $consumo->cantidad = 1;
             }
 
+            if (filter_var($consumo->getAttributes()['cantidad'] ?? null, FILTER_VALIDATE_INT) === false || $consumo->cantidad < 1) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['cantidad' => 'La cantidad debe ser un entero positivo.']);
+            }
+            if (! is_numeric($consumo->getAttributes()['precio_unitario'] ?? null) || (float) $consumo->precio_unitario <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['precio_unitario' => 'El precio debe ser positivo.']);
+            }
             $consumo->total = $consumo->calcularTotal();
 
             if (empty($consumo->registrado_por) && Auth::check()) {
