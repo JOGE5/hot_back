@@ -61,11 +61,11 @@ class ReservacionsTable
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')->timezone('America/La_Paz')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')->timezone('America/La_Paz')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
