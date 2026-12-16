@@ -58,14 +58,14 @@ class UserResource extends Resource
     {
         $user = Filament::auth()->user();
 
-        return $user?->role && in_array($user->role->nombre, ['SUPER ADMIN', 'ADMIN'], true);
+        return $user?->estado && $user->role?->estado && in_array($user->role->nombre, ['SUPER ADMIN', 'ADMIN'], true);
     }
 
     public static function canCreate(): bool
     {
         $user = Filament::auth()->user();
 
-        return $user?->role && in_array($user->role->nombre, ['SUPER ADMIN', 'ADMIN'], true);
+        return $user?->estado && $user->role?->estado && in_array($user->role->nombre, ['SUPER ADMIN', 'ADMIN'], true);
     }
 
     public static function canView(Model $record): bool
@@ -162,7 +162,7 @@ class UserResource extends Resource
             return false;
         }
 
-        if (! $permitirPropio && (int) $user->id === (int) $record->id) {
+        if (! $permitirPropio && ((int) $user->id === (int) $record->id || $record->role->nombre === 'SUPER ADMIN')) {
             return false;
         }
 
