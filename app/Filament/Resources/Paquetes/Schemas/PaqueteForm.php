@@ -39,6 +39,7 @@ class PaqueteForm
                         Select::make('tour_id')
                             ->label('Tour incluido')
                             ->relationship('tour', 'nombre')
+                            ->rules(['exists:tours,id'])
                             ->searchable()
                             ->preload()
                             ->native(false)
