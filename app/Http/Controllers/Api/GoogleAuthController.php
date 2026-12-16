@@ -104,9 +104,9 @@ class GoogleAuthController extends Controller
         $validator = Validator::make($request->all(), [
             'token_temporal' => ['required', 'string'],
             'tipo_documento' => ['required', 'string', 'max:30'],
-            'numero_documento' => ['required', 'string', 'max:30', Rule::unique('huespedes', 'numero_documento')],
-            'telefono' => ['required', 'string', 'max:15', 'regex:/^\+?[0-9]+$/'],
-            'fecha_nacimiento' => ['required', 'date', 'before_or_equal:' . CarbonImmutable::now()->subYears(21)->toDateString()],
+            'numero_documento' => ['required', 'string', 'max:30', 'regex:/^(?=.*[1-9A-Za-z])[A-Za-z0-9]+(?:[- ][A-Za-z0-9]+)*$/D', Rule::unique('huespedes', 'numero_documento')],
+            'telefono' => ['required', 'string', 'max:15', 'regex:/^\+?(?=[0-9]*[1-9])[0-9]{7,15}$/D'],
+            'fecha_nacimiento' => ['required', 'date', 'before_or_equal:' . CarbonImmutable::now('America/La_Paz')->subYears(21)->toDateString()],
             'apellido_materno' => ['nullable', 'string', 'max:60', 'regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'],
             'nacionalidad' => ['nullable', 'string', 'max:100'],
         ]);
