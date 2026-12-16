@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAdministrativeRole;
 use App\Http\Controllers\MenuPublicadoController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RecuperacionPasswordController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -36,3 +37,6 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
         ->middleware(EnsureAdministrativeRole::class . ':SUPER ADMIN,ADMIN,RECEPCIONISTA')
         ->name('reservaciones.enviar-recibo');
 });
+
+Route::get('/huesped/restablecer-password/{token}', [RecuperacionPasswordController::class, 'formulario'])->middleware('throttle:10,1')->name('password.reset');
+Route::post('/huesped/restablecer-password', [RecuperacionPasswordController::class, 'restablecer'])->middleware('throttle:5,1')->name('huesped.password.update');
