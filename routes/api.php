@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\HuespedController;
+use App\Http\Controllers\Api\HuespedFinanzasController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->name('api.login');
@@ -18,6 +19,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('huesped')->name('api.huesped.')->group(function () {
         Route::post('/cambiar-password', [HuespedController::class, 'cambiarPassword'])->name('cambiar-password');
+        Route::get('/pagos', [HuespedFinanzasController::class, 'pagos'])->name('pagos');
+        Route::get('/consumos', [HuespedFinanzasController::class, 'consumos'])->name('consumos');
         Route::get('/dashboard', [HuespedController::class, 'dashboard'])->name('dashboard');
         Route::get('/habitaciones-disponibles', [HuespedController::class, 'habitacionesDisponibles']);
         Route::get('/mis-reservaciones', [HuespedController::class, 'misReservaciones']);
