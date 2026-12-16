@@ -191,6 +191,7 @@ class AdminDashboardStats extends StatsOverviewWidget
         $hoy = Carbon::today();
         $ingresosConfirmadosMes = Pago::query()
             ->where('estado_pago', 'Confirmado')
+            ->whereHas('reservacion')
             ->whereBetween('fecha_pago', [$hoy->copy()->startOfMonth(), $hoy->copy()->endOfMonth()])
             ->sum('monto');
 
