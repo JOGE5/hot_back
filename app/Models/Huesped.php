@@ -35,6 +35,16 @@ class Huesped extends Model
         'papelera_vaciada_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::updated(function (Huesped $huesped): void {
+            if ($huesped->wasChanged('estado') && ! $huesped->estado) {
+                $huesped->user?->tokens()->delete();
+            }
+        });
+        static::deleted(fn (Huesped $huesped) => $huesped->user?->tokens()->delete());
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
