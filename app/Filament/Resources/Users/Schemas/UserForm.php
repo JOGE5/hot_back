@@ -47,7 +47,7 @@ class UserForm
                     ->required()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El nombre solo puede contener letras y espacios.',
                     ]),
@@ -57,7 +57,7 @@ class UserForm
                     ->required()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El apellido solo puede contener letras y espacios.',
                     ]),
@@ -67,7 +67,7 @@ class UserForm
                     ->nullable()
                     ->minLength(2)
                     ->maxLength(60)
-                    ->rules(['regex:/^[\pL\pM]+(?:\s+[\pL\pM]+)*$/u'])
+                    ->rules(['regex:/^\s*[\pL\pM]+(?:\s+[\pL\pM]+)*\s*$/u'])
                     ->validationMessages([
                         'regex' => 'El apellido solo puede contener letras y espacios.',
                     ]),
@@ -75,6 +75,7 @@ class UserForm
                 TextInput::make('email')
                     ->label('Correo electrónico')
                     ->email()
+                    ->rules(['regex:/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/D'])
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->maxLength(255),
