@@ -49,12 +49,13 @@ class ReservacionService
         return $this->atomica(function () use ($datos, $validar): Reservacion {
             $habitacion = $this->bloquearHabitaciones([$datos['habitacion_id']])->first();
             $validar?->__invoke($habitacion);
-            if (in_array($habitacion->estado, ['Ocupada', 'Mantenimiento', 'Inactiva'], true)) {
+            if (! $habitacion->activo || in_array($habitacion->estado, ['Ocupada', 'Mantenimiento', 'Inactiva'], true)) {
                 throw ValidationException::withMessages(['habitacion_id' => 'La habitación no está disponible.']);
             }
             $datos += ['estado_reservacion' => 'Pendiente de pago', 'estado_pago' => 'Pendiente'];
             $reservacion = new Reservacion($datos);
             $this->validarPeriodo($reservacion);
+            $this->validarCapacidad($reservacion, $habitacion);
             $this->validarDisponibilidad($reservacion);
             $reservacion->total = $this->total($reservacion, $habitacion);
             $reservacion->save(); // Includes the existing automatic-payment event.
@@ -104,6 +105,9 @@ class ReservacionService
                 throw ValidationException::withMessages(['habitacion_id' => 'La habitación no está disponible.']);
             }
             $this->validarPeriodo($actual);
+            if ($actual->isDirty(['habitacion_id', 'cantidad_personas'])) {
+                $this->validarCapacidad($actual, $habitacion);
+            }
             $this->validarDisponibilidad($actual);
             if (array_intersect(['habitacion_id', 'fecha_entrada', 'fecha_salida'], array_keys($datos))) {
                 $actual->total = $this->total($actual, $habitacion);
@@ -157,6 +161,13 @@ class ReservacionService
             ->lockForUpdate()->first(['id']);
         if ($conflicto) {
             throw ValidationException::withMessages(['fecha_salida' => Reservacion::MENSAJE_HABITACION_NO_DISPONIBLE]);
+        }
+    }
+
+    private function validarCapacidad(Reservacion $reservacion, Habitacion $habitacion): void
+    {
+        if ($reservacion->cantidad_personas < 1 || $reservacion->cantidad_personas > $habitacion->capacidadMaximaReservable()) {
+            throw ValidationException::withMessages(['cantidad_personas' => 'La cantidad de huéspedes supera la capacidad disponible o es inválida.']);
         }
     }
 
