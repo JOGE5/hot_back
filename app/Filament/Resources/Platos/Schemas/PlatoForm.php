@@ -205,7 +205,8 @@ class PlatoForm
                                     })
                                     ->searchable()
                                     ->preload()
-                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                    ->distinct(),
 
                                 TextInput::make('cantidad_requerida')
                                     ->label('Cantidad requerida')
