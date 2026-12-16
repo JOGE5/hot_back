@@ -16,7 +16,7 @@ class EditRole extends EditRecord
         $user = Filament::auth()->user();
         $record = $this->record;
 
-        if (! $user?->role) {
+        if (! $user?->estado || ! $user->role?->estado) {
             throw ValidationException::withMessages([
                 'estado' => 'No tienes permisos para modificar roles.',
             ]);
@@ -44,6 +44,10 @@ class EditRole extends EditRecord
             throw ValidationException::withMessages([
                 'estado' => 'No puedes desactivar tu propio rol.',
             ]);
+        }
+
+        if ($record->nombre === 'SUPER ADMIN' && array_key_exists('estado', $data) && ! $data['estado']) {
+            throw ValidationException::withMessages(['estado' => 'No se puede desactivar el rol SUPER ADMIN.']);
         }
 
         return $data;
