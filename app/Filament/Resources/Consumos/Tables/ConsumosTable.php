@@ -26,7 +26,7 @@ class ConsumosTable
 
                 TextColumn::make('fecha_consumo')
                     ->label('Fecha de consumo')
-                    ->dateTime('d/m/Y H:i')
+                    ->dateTime('d/m/Y H:i')->timezone('America/La_Paz')
                     ->sortable(),
 
                 TextColumn::make('plato.nombre')
@@ -98,7 +98,7 @@ class ConsumosTable
 
                 TextColumn::make('updated_at')
                     ->label('Actualizado')
-                    ->dateTime('d/m/Y H:i')
+                    ->dateTime('d/m/Y H:i')->timezone('America/La_Paz')
                     ->sortable(),
             ])
             ->filters([
