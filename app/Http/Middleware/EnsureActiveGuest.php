@@ -12,7 +12,7 @@ class EnsureActiveGuest
     {
         $user = $request->user();
         abort_unless($user && $user->estado && $user->role?->nombre === 'HUESPED'
-            && $user->role->estado && $user->huesped?->estado, 403);
+            && $user->role->estado && $user->huesped?->estado && $user->email_verified_at, 403);
 
         return $next($request);
     }
