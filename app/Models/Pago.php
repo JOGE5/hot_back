@@ -62,6 +62,7 @@ class Pago extends Model
             $reservacion = $pago->reservacion;
             
             if (!$reservacion) return;
+            if (in_array($reservacion->estado_reservacion, ['Cancelada', 'En estadía', 'Finalizada'], true) && $pago->estado_pago !== 'Confirmado') return;
 
             if ($pago->estado_pago === 'Confirmado') {
                 if (empty($pago->fecha_pago)) {
@@ -77,7 +78,7 @@ class Pago extends Model
                 }
                 
                 // Solo si no está en estadía o finalizada, la marcamos Confirmada
-                if (in_array($reservacion->estado_reservacion, ['Pendiente de pago', 'Cancelada'])) {
+                if (in_array($reservacion->estado_reservacion, ['Pendiente de pago'])) {
                     $reservacion->estado_reservacion = 'Confirmada';
                 }
                 
@@ -90,7 +91,9 @@ class Pago extends Model
                 app(ReservacionService::class)->actualizar($reservacion, $reservacion->getDirty(), permitirCerrada: true);
             } elseif ($pago->estado_pago === 'Rechazado') {
                 $reservacion->estado_pago = 'Pendiente'; // O rechazado en la reserva, pero Pendiente permite reintentar
-                $reservacion->estado_reservacion = 'Cancelada';
+                if (in_array($reservacion->estado_reservacion, ['Pendiente de pago', 'Confirmada'], true)) {
+                    $reservacion->estado_reservacion = 'Pendiente de pago';
+                }
                 app(ReservacionService::class)->actualizar($reservacion, $reservacion->getDirty(), permitirCerrada: true);
             }
         });
