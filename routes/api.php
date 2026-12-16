@@ -5,7 +5,10 @@ use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\HuespedController;
 use App\Http\Controllers\Api\HuespedFinanzasController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RecuperacionPasswordController;
 
+Route::post('/forgot-password', [RecuperacionPasswordController::class, 'solicitar'])->middleware('throttle:5,1')->name('api.password.email');
+Route::post('/reset-password', [RecuperacionPasswordController::class, 'restablecer'])->middleware('throttle:5,1')->name('api.password.reset');
 Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::post('/register', [AuthController::class, 'register'])->name('api.register');
 Route::post('/verify-login-code', [AuthController::class, 'verifyLoginCode'])->name('api.verify-login-code');
