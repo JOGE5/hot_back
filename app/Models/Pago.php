@@ -44,6 +44,20 @@ class Pago extends Model
         // Acquire the same room -> reservation locks before writing a payment.
         // A failing saved event rolls back both the payment and its reservation update.
         return app(ReservacionService::class)->conReservaBloqueada($referencia, null, function (Reservacion $actual) use ($options) {
+            if (! is_numeric($this->getAttributes()['monto'] ?? null) || (float) $this->monto <= 0 || (float) $this->monto > (float) $actual->total) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['monto' => 'El importe debe ser positivo y no superar el total.']);
+            }
+            if ($this->estado_pago === 'Confirmado' && (! $this->exists || $this->isDirty(['estado_pago', 'monto']))) {
+                if (in_array($actual->estado_reservacion, ['Cancelada', 'Finalizada', 'En estadía'], true)
+                    || round((float) $this->monto, 2) !== round((float) $actual->total, 2)
+                    || self::where('reservacion_id', $actual->id)->where('estado_pago', 'Confirmado')
+                        ->when($this->exists, fn ($q) => $q->whereKeyNot($this->id))->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['estado_pago' => 'No se puede confirmar este pago: revise el estado, importe y pagos anteriores.']);
+                }
+            }
+            if ($this->exists && $this->getRawOriginal('estado_pago') === 'Confirmado' && $this->isDirty(['estado_pago', 'monto', 'reservacion_id'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['estado_pago' => 'No se puede alterar un pago confirmado desde esta operación.']);
+            }
             $this->setRelation('reservacion', $actual);
 
             return parent::save($options);
