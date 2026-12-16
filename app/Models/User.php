@@ -43,6 +43,16 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if (($user->wasChanged('estado') && ! $user->estado) || $user->wasChanged('role_id') || $user->wasChanged('email')) {
+                $user->tokens()->delete();
+            }
+        });
+        static::deleted(fn (User $user) => $user->tokens()->delete());
+    }
+
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id');
