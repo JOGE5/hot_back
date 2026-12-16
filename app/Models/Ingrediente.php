@@ -30,7 +30,7 @@ class Ingrediente extends Model
 
     public function getEstadoVisualAttribute(): string
     {
-        if ($this->fecha_vencimiento && $this->fecha_vencimiento->isPast()) {
+        if ($this->fecha_vencimiento && $this->fecha_vencimiento->toDateString() < today('America/La_Paz')->toDateString()) {
             return 'Vencido';
         }
 
