@@ -63,7 +63,7 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        return $this->role && in_array($this->role->nombre, [
+        return $this->role && $this->role->estado && in_array($this->role->nombre, [
             'SUPER ADMIN',
             'ADMIN',
             'RECEPCIONISTA',
